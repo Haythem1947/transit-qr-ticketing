@@ -30,5 +30,27 @@ pipeline {
         '''
       }
     }
+
+    stage('Build Images') {
+      steps {
+        sh '''
+          docker build -t $DOCKERHUB_USER/transit-ticket-service:$IMAGE_TAG     services/ticket-service
+          docker build -t $DOCKERHUB_USER/transit-validation-service:$IMAGE_TAG services/validation-service
+        '''
+      }
+    }
+
+    stage('Push Images') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                                          usernameVariable: 'USER', passwordVariable: 'TOKEN')]) {
+          sh '''
+            echo "$TOKEN" | docker login -u "$USER" --password-stdin
+            docker push $DOCKERHUB_USER/transit-ticket-service:$IMAGE_TAG
+            docker push $DOCKERHUB_USER/transit-validation-service:$IMAGE_TAG
+          '''
+        }
+      }
+    }
   }
 }
