@@ -52,5 +52,34 @@ pipeline {
         }
       }
     }
+
+    stage('Deploy') {
+      steps {
+        withCredentials([file(credentialsId: 'kubeconfig-ci', variable: 'KUBECONFIG')]) {
+          sh '''
+            mkdir -p ready
+            for f in k8s/*.yaml; do
+              sed -e "s/DOCKERHUB_USER/$DOCKERHUB_USER/g" -e "s/IMAGE_TAG/$IMAGE_TAG/g" $f > ready/$(basename $f)
+            done
+            kubectl apply -f ready/
+            kubectl -n transit rollout status deployment/mysql --timeout=300s
+            kubectl -n transit rollout status deployment/ticket-service --timeout=300s
+            kubectl -n transit rollout status deployment/validation-service --timeout=300s
+          '''
+        }
+      }
+    }
+
+    stage('Verify') {
+      steps {
+        withCredentials([file(credentialsId: 'kubeconfig-ci', variable: 'KUBECONFIG')]) {
+          sh '''
+            NODE=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[0].address}')
+            curl -sf http://$NODE:30080/health
+            curl -sf http://$NODE:30081/health
+          '''
+        }
+      }
+    }
   }
 }
