@@ -57,6 +57,8 @@ pipeline {
       steps {
         withCredentials([file(credentialsId: 'kubeconfig-ci', variable: 'KUBECONFIG')]) {
           sh '''
+            sudo -u yanisayouz minikube image load $DOCKERHUB_USER/transit-ticket-service:$IMAGE_TAG
+            sudo -u yanisayouz minikube image load $DOCKERHUB_USER/transit-validation-service:$IMAGE_TAG
             mkdir -p ready
             for f in k8s/*.yaml; do
               sed -e "s/DOCKERHUB_USER/$DOCKERHUB_USER/g" -e "s/IMAGE_TAG/$IMAGE_TAG/g" $f > ready/$(basename $f)
