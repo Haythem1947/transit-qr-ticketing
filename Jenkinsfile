@@ -79,6 +79,7 @@ pipeline {
             NODE=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[0].address}')
             curl -sf http://$NODE:30080/health
             curl -sf http://$NODE:30081/health
+            bash scripts/smoke.sh http://$NODE:30080 http://$NODE:30081
           '''
         }
       }
