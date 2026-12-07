@@ -53,7 +53,53 @@ Data survives container restarts because it's stored on a Docker volume (`mysqld
 
 ## How to run (M3)
 
-_To be completed._
+
+### Prerequisites
+- Docker Desktop installed and running.
+- Git installed.
+- Access to this GitHub repository.
+
+### Clone the repository
+```bash
+git clone https://github.com/Haythem1947/transit-qr-ticketing.git
+cd transit-qr-ticketing
+```
+
+### Configure environment variables
+
+On Windows PowerShell:
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure the required database variables in `.env`.
+
+### Start the application
+```bash
+docker compose up --build -d
+```
+
+### Access the services
+- Ticket Service Swagger: http://localhost:8000/docs
+- Validation Service Swagger: http://localhost:8001/docs
+- Ticket Service Health: http://localhost:8000/health
+- Validation Service Health: http://localhost:8001/health
+
+### Check containers
+```bash
+docker compose ps
+```
+
+### Stop the application
+```bash
+docker compose down
+```
+
+To stop and delete the database volume:
+```bash
+docker compose down -v
+```
+
 
 ## Pipeline (M4)
 
