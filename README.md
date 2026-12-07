@@ -4,7 +4,26 @@ A small ticket app used to demonstrate Git, Docker, Jenkins and Kubernetes.
 
 ## Application (M1)
 
-_To be completed._
+The app has **two small services** written in Python (FastAPI). They talk to each other over HTTP.
+
+- **ticket-service** (port 8000): creates tickets, stores them in MySQL, shows a QR code for each ticket, and marks a ticket as used (a ticket can be used only once).
+- **validation-service** (port 8001): the "gate scanner". It receives a scanned code and asks ticket-service to use the ticket. It answers `VALID`, `ALREADY_USED` or `NOT_FOUND`.
+
+| Endpoint                   | Service            | What it does                  |
+| -------------------------- | ------------------ | ----------------------------- |
+| `POST /tickets`            | ticket-service     | create a ticket               |
+| `GET /tickets/{code}`      | ticket-service     | read a ticket                 |
+| `GET /tickets/{code}/qr`   | ticket-service     | QR picture of the ticket      |
+| `POST /tickets/{code}/use` | ticket-service     | use the ticket (only once)    |
+| `POST /validate`           | validation-service | the gate scans a code         |
+| `GET /health`              | both               | "I am alive" + version number |
+
+**Try it:** start everything with `docker compose up --build -d`, then open http://localhost:8000/docs and http://localhost:8001/docs.
+
+Example: create a ticket with
+`{"passenger_name":"Amine","origin":"Central","destination":"Airport"}`, copy the `code`, then send `{"code":"<the code>"}` to `POST /validate`: first `VALID`, then `ALREADY_USED`.
+
+**Tests:** `python -m pytest -v` inside each service folder. The tests use a temporary in-memory database, so they never touch the real MySQL.
 
 ## Database (M2)
 
@@ -13,6 +32,7 @@ _To be completed._
 **Table:** `tickets`
 
 Columns:
+
 - `id` (Primary Key, auto-increment)
 - `code` (Unique UUID for each ticket)
 - `passenger_name` (VARCHAR 100)
@@ -36,12 +56,14 @@ Columns:
 > Replace `change_me_root` with the root password from your `.env` file.
 
 **Create a backup:**
+
 ```bash
 docker compose exec mysql sh -c "mysqldump -uroot -pchange_me_root transit > /tmp/backup.sql"
 docker compose cp mysql:/tmp/backup.sql backup.sql
 ```
 
 **Restore from backup:**
+
 ```bash
 docker compose cp backup.sql mysql:/tmp/backup.sql
 docker compose exec mysql sh -c "mysql -uroot -pchange_me_root transit < /tmp/backup.sql"
