@@ -3,7 +3,7 @@ NEW = {"passenger_name": "Amine", "origin": "Central", "destination": "Airport"}
 
 def test_create_and_get(client):
     r = client.post("/tickets", json=NEW)
-    assert r.status_code == 999  
+    assert r.status_code == 201
     code = r.json()["code"]
     assert client.get(f"/tickets/{code}").json()["status"] == "ISSUED"
 
