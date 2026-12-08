@@ -75,7 +75,87 @@ Data survives container restarts because it's stored on a Docker volume (`mysqld
 
 ## How to run (M3)
 
-_To be completed._
+
+This section explains how to build and run the Ticket Service and Validation Service using Docker Compose.
+
+### Prerequisites
+
+- Docker Desktop installed and running.
+- Git installed.
+- Access to this GitHub repository.
+
+### Clone the repository
+
+```bash
+git clone https://github.com/Haythem1947/transit-qr-ticketing.git
+cd transit-qr-ticketing
+```
+
+### Configure environment variables
+
+Create the `.env` file from the example:
+
+**Windows PowerShell:**
+```powershell
+Copy-Item .env.example .env
+```
+
+Configure the required MySQL environment variables in `.env`.
+
+Do not commit `.env` or expose database passwords and secrets.
+
+### Build and start the services
+
+Run the following command:
+
+```bash
+docker compose up --build -d
+```
+
+This command builds the Docker images and starts the application containers in detached mode.
+
+### Check container status
+
+```bash
+docker compose ps
+```
+
+The MySQL container should become healthy, and the Ticket and Validation services should be running.
+
+### Access the services
+
+| Service | URL |
+|---|---|
+| Ticket Service Swagger | http://localhost:8000/docs |
+| Validation Service Swagger | http://localhost:8001/docs |
+| Ticket Service Health | http://localhost:8000/health |
+| Validation Service Health | http://localhost:8001/health |
+
+### Run smoke tests
+
+If the smoke test script is available:
+
+```bash
+bash scripts/smoke.sh http://localhost:8000 http://localhost:8001
+```
+
+The tests verify service health, ticket creation, and ticket validation.
+
+### Stop the application
+
+Stop the containers:
+
+```bash
+docker compose down
+```
+
+To also delete the database volume and its data:
+
+```bash
+docker compose down -v
+```
+
+**Warning:** `docker compose down -v` deletes the database volume. Use it only when you intentionally want to remove the stored data.
 
 ## Pipeline (M4)
 
