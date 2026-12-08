@@ -159,7 +159,35 @@ docker compose down -v
 
 ## Pipeline (M4)
 
-_To be completed._
+
+
+Jenkins runs the `Jenkinsfile` with 6 stages:
+
+1. **Checkout**: gets the source code from GitHub.
+2. **Test**: runs pytest for ticket-service and validation-service; if a test fails, the pipeline stops.
+3. **Build Images**: builds the two Docker images, tagged `1.0.<build number>`.
+4. **Push Images**: logs in to Docker Hub and pushes both tagged images.
+5. **Deploy**: puts the Docker Hub user and the version tag into `k8s/*.yaml`, runs `kubectl apply` and waits for the rollouts.
+6. **Verify**: checks `/health` of both services in Kubernetes and runs `scripts/smoke.sh`.
+
+**Starts by itself:** Jenkins checks GitHub every 2 minutes (`pollSCM`); a merge into `main` starts a build.
+
+**Credentials** (names only, values are never in Git):
+- `dockerhub-creds`: Docker Hub username and token
+- `kubeconfig-ci`: kubeconfig file for the cluster
+
+**Failed-test demo:** a deliberately failing test turned the Test stage red (build #7), the next stages were skipped and nothing was deployed. The build is kept in Jenkins. A revert PR restored a green pipeline.
+
+**Rollback:**
+
+```bash
+kubectl -n transit rollout history deployment/ticket-service
+kubectl -n transit rollout undo deployment/ticket-service --to-revision=<N>
+kubectl -n transit rollout status deployment/ticket-service
+kubectl -n transit get deploy ticket-service -o wide
+```
+
+Choose a revision whose image tag was really pushed to Docker Hub.
 
 ## Kubernetes (M5)
 
