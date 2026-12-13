@@ -35,7 +35,7 @@ def to_dict(t: Ticket) -> dict:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "ticket-service",
+    return {"status": "ok", "message": "hello teacher", "service": "ticket-service",
             "version": os.getenv("APP_VERSION", "dev")}
 
 
