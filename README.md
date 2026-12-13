@@ -191,4 +191,60 @@ Choose a revision whose image tag was really pushed to Docker Hub.
 
 ## Kubernetes (M5)
 
-_To be completed._
+The application runs on a local Minikube cluster in the namespace `transit`. All manifests are in the `k8s/` folder.
+
+### Files in `k8s/`
+| File | What it is |
+|---|---|
+| `00-namespace.yaml` | Creates the `transit` namespace |
+| `10-configmap.yaml` | `transit-config` ConfigMap with non-sensitive settings (MySQL host, port and database, ticket service URL) |
+| `20-mysql.yaml` | MySQL Deployment, ClusterIP Service and a 1Gi PersistentVolumeClaim (`mysql-pvc`) |
+| `30-ticket-service.yaml` | ticket-service Deployment (2 replicas) and NodePort Service on port 30080 |
+| `40-validation-service.yaml` | validation-service Deployment and NodePort Service on port 30081 |
+
+The Secret `transit-secret` (MySQL user, password and root password) is created by hand on the cluster and is **not** stored in Git. The image names use the placeholders `DOCKERHUB_USER` and `IMAGE_TAG`, which Jenkins replaces before `kubectl apply`.
+
+### Ports
+| Port | Use |
+|---|---|
+| 30080 | ticket-service (Swagger at `/docs`) |
+| 30081 | validation-service (`/health`) |
+| 3306 | MySQL (inside the cluster only) |
+
+The NodePorts are published on `127.0.0.1` of the CI host. From another computer, use an SSH tunnel:
+```bash
+ssh -L 8000:127.0.0.1:30080 -L 8001:127.0.0.1:30081 <user>@<CI host address>
+```
+Then open `http://localhost:8000/docs` and `http://localhost:8001/health`.
+
+### Demo commands
+```bash
+# 1. Scaling
+kubectl -n transit scale deployment/ticket-service --replicas=4
+kubectl -n transit get pods -w
+kubectl -n transit scale deployment/ticket-service --replicas=2
+
+# 2. Self-repair
+kubectl -n transit get pods
+kubectl -n transit delete pod <ticket-service pod name>
+kubectl -n transit get pods
+
+# 3. Logs and resources
+kubectl -n transit logs deploy/ticket-service --tail=20
+kubectl -n transit describe pod <pod name>
+kubectl top pods -n transit
+
+# 4. Rollback
+kubectl -n transit rollout history deployment/ticket-service
+kubectl -n transit rollout undo deployment/ticket-service
+kubectl -n transit rollout status deployment/ticket-service
+```
+
+### Restart after a reboot
+Jenkins and Tailscale start by themselves. Minikube does not:
+```bash
+minikube start --driver=docker --memory=4096 --cpus=2 --ports=30080:30080 --ports=30081:30081
+kubectl -n transit get pods
+bash scripts/smoke.sh http://127.0.0.1:30080 http://127.0.0.1:30081
+```
+All pods must be `Running` and the smoke test must end with `SMOKE OK`. Data is kept, because MySQL uses a PersistentVolumeClaim.
