@@ -189,7 +189,9 @@ kubectl -n transit get deploy ticket-service -o wide
 
 Choose a revision whose image tag was really pushed to Docker Hub.
 
+
 ## Kubernetes (M5)
+
 
 The application runs on a local Minikube cluster in the namespace `transit`. All manifests are in the `k8s/` folder.
 
