@@ -8,7 +8,7 @@ A small ticket app used to demonstrate Git, Docker, Jenkins and Kubernetes.
 | ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | M1     | BENNAMANE Haythem     | GitHub repository (protected `main`, templates, `.gitignore`), ticket-service and validation-service code, automatic tests, live-change demo |
 | M2     | ZEMOURENE Zineddine   | Database: MySQL, SQLAlchemy layer (`db.py`, `models.py`), MySQL in Kubernetes (`20-mysql.yaml`), persistence, backup/restore                 |
-| M3     | DACI Mohamed adbelhak | Dockerfiles, `.dockerignore`, `docker-compose.yml`, Docker Hub repositories                                                                  |
+| M3     | DACI Mohamed abdelhak | Dockerfiles, `.dockerignore`, `docker-compose.yml`, Docker Hub repositories                                                                  |
 | M4     | LARIBI Abderaouf      | Jenkins on the CI host, `Jenkinsfile` (6 stages), credentials, `scripts/smoke.sh`, failing-test demo                                         |
 | M5     | AYOUZ Yanis           | Minikube cluster, namespace, ConfigMap, Secret, service manifests, kubeconfig for Jenkins, scaling/self-healing/rollback demos               |
 
