@@ -2,6 +2,64 @@
 
 A small ticket app used to demonstrate Git, Docker, Jenkins and Kubernetes.
 
+## Team
+
+| Member | Name                  | Responsibilities                                                                                                                             |
+| ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1     | BENNAMANE Haythem     | GitHub repository (protected `main`, templates, `.gitignore`), ticket-service and validation-service code, automatic tests, live-change demo |
+| M2     | ZEMOURENE Zineddine   | Database: MySQL, SQLAlchemy layer (`db.py`, `models.py`), MySQL in Kubernetes (`20-mysql.yaml`), persistence, backup/restore                 |
+| M3     | DACI Mohamed abdelhak | Dockerfiles, `.dockerignore`, `docker-compose.yml`, Docker Hub repositories                                                                  |
+| M4     | LARIBI Abderaouf      | Jenkins on the CI host, `Jenkinsfile` (6 stages), credentials, `scripts/smoke.sh`, failing-test demo                                         |
+| M5     | AYOUZ Yanis           | Minikube cluster, namespace, ConfigMap, Secret, service manifests, kubeconfig for Jenkins, scaling/self-healing/rollback demos               |
+
+## Technologies
+
+| Technology                              | Used for                                                          |
+| --------------------------------------- | ----------------------------------------------------------------- |
+| Python 3.12, FastAPI, Uvicorn, Pydantic | The two web services and their Swagger pages (`/docs`)            |
+| SQLAlchemy + PyMySQL                    | Database access from Python                                       |
+| MySQL 8.0                               | Permanent storage of tickets                                      |
+| qrcode, httpx                           | QR pictures; call from validation-service to ticket-service       |
+| pytest, flake8                          | Automatic tests; code style                                       |
+| Git, GitHub                             | Branches, pull requests with review, protected `main`             |
+| Docker, Docker Compose                  | Images of the services; local deployment of MySQL + both services |
+| Docker Hub                              | Published images, tagged `1.0.<build number>`                     |
+| Jenkins                                 | CI/CD pipeline: test, build, push, deploy, verify                 |
+| Kubernetes (Minikube), kubectl          | Deployment, scaling, self-healing, rollback                       |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    GH[GitHub<br/>main protected, PRs] -->|poll every 2 min| J[Jenkins<br/>Test, Build, Push, Deploy, Verify]
+    J -->|push 1.0.build| DH[(Docker Hub<br/>boodaci/transit-*)]
+    J -->|kubectl apply| K8S
+    subgraph K8S[Kubernetes - namespace transit]
+        V[validation-service<br/>1 pod, NodePort 30081] -->|POST /tickets/code/use| T[ticket-service<br/>2 pods, NodePort 30080]
+        T -->|SQL| M[(MySQL 8.0<br/>PVC mysql-pvc 1Gi)]
+    end
+    U([Passenger]) -->|create ticket, QR| T
+    G([Station gate]) -->|scan code| V
+```
+
+- **ticket-service** owns the data: it creates tickets, stores them in MySQL, draws the QR code and marks a ticket as used (only once).
+- **validation-service** is the gate: it asks ticket-service to use the scanned ticket and answers `VALID`, `ALREADY_USED` or `NOT_FOUND`.
+- Settings come from the ConfigMap `transit-config`, passwords from the Secret `transit-secret` (not in Git). MySQL keeps its data on the PersistentVolumeClaim `mysql-pvc`.
+- After every merge into `main`, Jenkins tests, builds, pushes the images to Docker Hub and deploys them to Kubernetes.
+
+## Docker images (registry)
+
+| Image                                | Link                                                        |
+| ------------------------------------ | ----------------------------------------------------------- |
+| `boodaci/transit-ticket-service`     | https://hub.docker.com/r/boodaci/transit-ticket-service     |
+| `boodaci/transit-validation-service` | https://hub.docker.com/r/boodaci/transit-validation-service |
+
+Each Jenkins build pushes both images with the tag `1.0.<build number>`. Example:
+
+```bash
+docker pull boodaci/transit-validation-service:1.0.4
+```
+
 ## Application (M1)
 
 The app has **two small services** written in Python (FastAPI). They talk to each other over HTTP.
@@ -75,7 +133,6 @@ Data survives container restarts because it's stored on a Docker volume (`mysqld
 
 ## How to run (M3)
 
-
 This section explains how to build and run the Ticket Service and Validation Service using Docker Compose.
 
 ### Prerequisites
@@ -96,6 +153,7 @@ cd transit-qr-ticketing
 Create the `.env` file from the example:
 
 **Windows PowerShell:**
+
 ```powershell
 Copy-Item .env.example .env
 ```
@@ -124,12 +182,12 @@ The MySQL container should become healthy, and the Ticket and Validation service
 
 ### Access the services
 
-| Service | URL |
-|---|---|
-| Ticket Service Swagger | http://localhost:8000/docs |
-| Validation Service Swagger | http://localhost:8001/docs |
-| Ticket Service Health | http://localhost:8000/health |
-| Validation Service Health | http://localhost:8001/health |
+| Service                    | URL                          |
+| -------------------------- | ---------------------------- |
+| Ticket Service Swagger     | http://localhost:8000/docs   |
+| Validation Service Swagger | http://localhost:8001/docs   |
+| Ticket Service Health      | http://localhost:8000/health |
+| Validation Service Health  | http://localhost:8001/health |
 
 ### Run smoke tests
 
@@ -159,8 +217,6 @@ docker compose down -v
 
 ## Pipeline (M4)
 
-
-
 Jenkins runs the `Jenkinsfile` with 6 stages:
 
 1. **Checkout**: gets the source code from GitHub.
@@ -173,6 +229,7 @@ Jenkins runs the `Jenkinsfile` with 6 stages:
 **Starts by itself:** Jenkins checks GitHub every 2 minutes (`pollSCM`); a merge into `main` starts a build.
 
 **Credentials** (names only, values are never in Git):
+
 - `dockerhub-creds`: Docker Hub username and token
 - `kubeconfig-ci`: kubeconfig file for the cluster
 
@@ -189,37 +246,40 @@ kubectl -n transit get deploy ticket-service -o wide
 
 Choose a revision whose image tag was really pushed to Docker Hub.
 
-
 ## Kubernetes (M5)
-
 
 The application runs on a local Minikube cluster in the namespace `transit`. All manifests are in the `k8s/` folder.
 
 ### Files in `k8s/`
-| File | What it is |
-|---|---|
-| `00-namespace.yaml` | Creates the `transit` namespace |
-| `10-configmap.yaml` | `transit-config` ConfigMap with non-sensitive settings (MySQL host, port and database, ticket service URL) |
-| `20-mysql.yaml` | MySQL Deployment, ClusterIP Service and a 1Gi PersistentVolumeClaim (`mysql-pvc`) |
-| `30-ticket-service.yaml` | ticket-service Deployment (2 replicas) and NodePort Service on port 30080 |
-| `40-validation-service.yaml` | validation-service Deployment and NodePort Service on port 30081 |
+
+| File                         | What it is                                                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `00-namespace.yaml`          | Creates the `transit` namespace                                                                            |
+| `10-configmap.yaml`          | `transit-config` ConfigMap with non-sensitive settings (MySQL host, port and database, ticket service URL) |
+| `20-mysql.yaml`              | MySQL Deployment, ClusterIP Service and a 1Gi PersistentVolumeClaim (`mysql-pvc`)                          |
+| `30-ticket-service.yaml`     | ticket-service Deployment (2 replicas) and NodePort Service on port 30080                                  |
+| `40-validation-service.yaml` | validation-service Deployment and NodePort Service on port 30081                                           |
 
 The Secret `transit-secret` (MySQL user, password and root password) is created by hand on the cluster and is **not** stored in Git. The image names use the placeholders `DOCKERHUB_USER` and `IMAGE_TAG`, which Jenkins replaces before `kubectl apply`.
 
 ### Ports
-| Port | Use |
-|---|---|
+
+| Port  | Use                                 |
+| ----- | ----------------------------------- |
 | 30080 | ticket-service (Swagger at `/docs`) |
-| 30081 | validation-service (`/health`) |
-| 3306 | MySQL (inside the cluster only) |
+| 30081 | validation-service (`/health`)      |
+| 3306  | MySQL (inside the cluster only)     |
 
 The NodePorts are published on `127.0.0.1` of the CI host. From another computer, use an SSH tunnel:
+
 ```bash
 ssh -L 8000:127.0.0.1:30080 -L 8001:127.0.0.1:30081 <user>@<CI host address>
 ```
+
 Then open `http://localhost:8000/docs` and `http://localhost:8001/health`.
 
 ### Demo commands
+
 ```bash
 # 1. Scaling
 kubectl -n transit scale deployment/ticket-service --replicas=4
@@ -243,10 +303,13 @@ kubectl -n transit rollout status deployment/ticket-service
 ```
 
 ### Restart after a reboot
+
 Jenkins and Tailscale start by themselves. Minikube does not:
+
 ```bash
 minikube start --driver=docker --memory=4096 --cpus=2 --ports=30080:30080 --ports=30081:30081
 kubectl -n transit get pods
 bash scripts/smoke.sh http://127.0.0.1:30080 http://127.0.0.1:30081
 ```
+
 All pods must be `Running` and the smoke test must end with `SMOKE OK`. Data is kept, because MySQL uses a PersistentVolumeClaim.
