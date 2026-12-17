@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Transit — Gate</title>
+<style>
+  :root {
+    --bg: #0f1113;
+    --panel: #181b1f;
+    --line: #2b3036;
+    --text: #eef0f2;
+    --muted: #8b929b;
+    --brand: #ffc72c;
+    --ok: #12a05c;
+    --warn: #e08a00;
+    --bad: #d93a30;
+    --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans);
+         display: flex; flex-direction: column; }
+
+  .bar { border-bottom: 1px solid var(--line); }
+  .bar-in { max-width: 1040px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 12px; }
+  .mark { width: 30px; height: 30px; background: var(--brand); color: #15171a; display: grid;
+          place-items: center; font-weight: 800; font-size: 18px; border-radius: 3px; }
+  .name { font-weight: 650; letter-spacing: .02em; }
+  .gate-id { margin-left: auto; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+  .bar nav a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 10px; border-radius: 3px; }
+  .bar nav a:hover { color: var(--text); background: var(--panel); }
+
+  main { flex: 1; width: 100%; max-width: 1040px; margin: 0 auto; padding: 28px 20px; display: grid;
+         grid-template-columns: 1fr 300px; gap: 24px; align-items: start; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+
+  /* The big validator display */
+  .display { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 340px;
+             display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+             padding: 32px; transition: background-color .2s, border-color .2s; }
+  .display .icon { width: 96px; height: 96px; margin-bottom: 18px; }
+  .display .big { font-size: 44px; font-weight: 800; letter-spacing: .04em; line-height: 1.1; }
+  .display .small { color: var(--muted); margin-top: 8px; font-size: 16px; }
+  .display.idle .icon { color: var(--muted); }
+  .display.VALID { background: var(--ok); border-color: var(--ok); }
+  .display.ALREADY_USED { background: var(--warn); border-color: var(--warn); }
+  .display.NOT_FOUND, .display.ERROR { background: var(--bad); border-color: var(--bad); }
+  .display:not(.idle) .small { color: rgba(255,255,255,.85); }
+
+  form { display: flex; gap: 10px; margin-top: 18px; }
+  input { flex: 1; font: 14px var(--mono); padding: 12px 14px; border-radius: 4px; border: 1px solid var(--line);
+          background: var(--bg); color: var(--text); }
+  input::placeholder { color: #5d646d; }
+  input:focus { outline: 2px solid var(--brand); outline-offset: 1px; }
+  button { font: inherit; font-weight: 700; padding: 12px 22px; border-radius: 4px; border: 0;
+           background: var(--brand); color: #15171a; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+
+  aside { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+  aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: 0 0 12px; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: grid; grid-template-columns: 9px auto 1fr auto; align-items: center; gap: 10px; padding: 9px 0;
+       border-top: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+  li:first-child { border-top: 0; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .dot.VALID { background: var(--ok); } .dot.ALREADY_USED { background: var(--warn); }
+  .dot.NOT_FOUND, .dot.ERROR { background: var(--bad); }
+  .lcode { font-family: var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .ltime { color: var(--muted); font-family: var(--mono); }
+  .none { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="bar-in">
+    <div class="mark" aria-hidden="true">T</div>
+    <div class="name">Transit QR</div>
+    <nav><a id="ticketsLink" href="#">Tickets</a><a href="/docs">API</a></nav>
+    <div class="gate-id">GATE 01 · VALIDATOR</div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="display idle" id="display" role="status" aria-live="assertive">
+      <svg class="icon" id="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+        <rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/>
+      </svg>
+      <div class="big" id="big">PRESENT TICKET</div>
+      <div class="small" id="small">Type or paste the code from the QR ticket</div>
+    </div>
+    <form id="scanForm">
+      <input id="code" required placeholder="Ticket code, e.g. 3f2a9c1e-…" aria-label="Ticket code" autocomplete="off">
+      <button id="scanBtn" type="submit">Scan</button>
+    </form>
+  </section>
+
+  <aside aria-labelledby="logTitle">
+    <h2 id="logTitle">Recent scans</h2>
+    <ol id="log"><li class="none">No scans yet.</li></ol>
+  </aside>
+</main>
+
+<script>
+  // The ticket office (ticket-service) runs on the previous port: 8001 -> 8000, 30081 -> 30080.
+  const port = Number(location.port);
+  const ticketsLink = document.getElementById("ticketsLink");
+  if (port) ticketsLink.href = `${location.protocol}//${location.hostname}:${port - 1}/`;
+  else ticketsLink.hidden = true;
+
+  const ICONS = {
+    VALID: '<path d="M4 12.5l5 5L20 6.5" stroke-width="2.4"/>',
+    ALREADY_USED: '<circle cx="12" cy="12" r="9" stroke-width="2"/><path d="M12 7v6" stroke-width="2.4"/>'
+      + '<circle cx="12" cy="16.8" r="1.3" fill="currentColor" stroke="none"/>',
+    NOT_FOUND: '<path d="M6 6l12 12M18 6L6 18" stroke-width="2.4"/>',
+  };
+  ICONS.ERROR = ICONS.NOT_FOUND;
+  const TEXT = {
+    VALID: ["VALID", "Gate open. Have a good trip."],
+    ALREADY_USED: ["ALREADY USED", "This ticket was already validated."],
+    NOT_FOUND: ["NOT FOUND", "No ticket with this code."],
+    ERROR: ["OUT OF SERVICE", "The ticket system cannot be reached. Please try again."],
+  };
+
+  function show(result) {
+    const display = document.getElementById("display");
+    display.className = "display " + result;
+    document.getElementById("icon").innerHTML = ICONS[result];
+    document.getElementById("big").textContent = TEXT[result][0];
+    document.getElementById("small").textContent = TEXT[result][1];
+  }
+
+  function addToLog(result, code) {
+    const log = document.getElementById("log");
+    if (log.querySelector(".none")) log.innerHTML = "";
+    const li = document.createElement("li");
+    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+    li.innerHTML = `<span class="dot ${result}"></span><span></span><span class="lcode"></span><span class="ltime">${time}</span>`;
+    li.children[1].textContent = TEXT[result][0];
+    li.children[2].textContent = code.length > 8 ? code.slice(0, 8) + "…" : code;
+    log.prepend(li);
+    while (log.children.length > 6) log.lastChild.remove();
+  }
+
+  async function scan(code) {
+    const btn = document.getElementById("scanBtn");
+    btn.disabled = true;
+    let result;
+    try {
+      const r = await fetch("/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      result = r.ok ? (await r.json()).result : "ERROR";
+    } catch {
+      result = "ERROR";
+    }
+    if (!TEXT[result]) result = "ERROR";
+    show(result);
+    addToLog(result, code);
+    btn.disabled = false;
+  }
+
+  document.getElementById("scanForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = document.getElementById("code");
+    const code = input.value.trim();
+    if (code) scan(code);
+    input.select();
+  });
+
+  // Opened from the ticket page with ?code=... : fill the box, ready to scan.
+  const fromLink = new URLSearchParams(location.search).get("code");
+  if (fromLink) document.getElementById("code").value = fromLink;
+</script>
+</body>
+</html>
