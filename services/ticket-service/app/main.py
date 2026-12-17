@@ -2,10 +2,12 @@ import io
 import os
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
+
 
 import qrcode
 from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -20,6 +22,12 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Ticket Service", lifespan=lifespan)
+STATIC = Path(__file__).parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(STATIC / "index.html")
 
 
 class TicketIn(BaseModel):
