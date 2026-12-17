@@ -2,155 +2,268 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>Transit — Tickets</title>
+<title>Transit · Tickets</title>
+<script>
+  // Remember a theme chosen with the toggle (otherwise follow the system). Runs before drawing to avoid a flash.
+  try { const t = localStorage.getItem("transit-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
+</script>
 <style>
+  /* Apple system colors. Light first; dark when the system is dark or the toggle says so. */
   :root {
-    --paper: #f3f1ec;
-    --card: #ffffff;
-    --ink: #15171a;
-    --muted: #6b6f76;
-    --line: #d9d5cc;
-    --brand: #ffc72c;
-    --ok: #0b7a43;
-    --warn: #b35c00;
-    --bad: #b3261e;
-    --sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
-    --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --bg: #ffffff;            /* systemBackground: white in light, black in dark */
+    --label: #000000;
+    --label-2: rgba(60, 60, 67, .6);
+    --label-3: rgba(60, 60, 67, .3);
+    --separator: rgba(60, 60, 67, .22);
+    --fill: rgba(118, 118, 128, .12);
+    --cell: #ffffff;
+    --tint: #007aff;
+    --green: #34c759; --orange: #ff9500; --red: #ff3b30;
+    --glass: rgba(255, 255, 255, .72);
+    --glass-edge: rgba(0, 0, 0, .07);
+    --glass-hi: rgba(255, 255, 255, 1);
+    --sheen: rgba(255, 255, 255, .35);
+    --glass-shadow: 0 8px 32px rgba(0, 0, 0, .09), 0 1px 3px rgba(0, 0, 0, .06);
+    --sheet: rgba(242, 242, 247, .86);
+
+    --pass: #1c1c1e;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
+            system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #000000; --label: #ffffff; --label-2: rgba(235, 235, 245, .6); --label-3: rgba(235, 235, 245, .3);
+      --separator: rgba(84, 84, 88, .6); --fill: rgba(118, 118, 128, .24); --cell: #2c2c2e;
+      --tint: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a;
+      --glass: rgba(36, 36, 38, .66); --glass-edge: rgba(255, 255, 255, .12); --glass-hi: rgba(255, 255, 255, .16); --sheen: rgba(255, 255, 255, .05); --sheet: rgba(28, 28, 30, .9);
+      --glass-shadow: 0 12px 40px rgba(0, 0, 0, .5); --pass: #2c2c2e;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #000000; --label: #ffffff; --label-2: rgba(235, 235, 245, .6); --label-3: rgba(235, 235, 245, .3);
+    --separator: rgba(84, 84, 88, .6); --fill: rgba(118, 118, 128, .24); --cell: #2c2c2e;
+    --tint: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a;
+    --glass: rgba(36, 36, 38, .66); --glass-edge: rgba(255, 255, 255, .12); --glass-hi: rgba(255, 255, 255, .16); --sheen: rgba(255, 255, 255, .05); --sheet: rgba(28, 28, 30, .9);
+    --glass-shadow: 0 12px 40px rgba(0, 0, 0, .5); --pass: #2c2c2e;
+  }
+
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--label); font: 17px/1.29 var(--font);
+         -webkit-font-smoothing: antialiased; letter-spacing: -.01em; overflow-x: hidden; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--tint) 55%, transparent); outline-offset: 2px; }
 
-  /* Top bar, like station signage */
-  .bar { background: var(--ink); color: #fff; }
-  .bar-in { max-width: 1040px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 12px; }
-  .mark { width: 30px; height: 30px; background: var(--brand); color: var(--ink); display: grid;
-          place-items: center; font-weight: 800; font-size: 18px; border-radius: 3px; }
-  .name { font-weight: 650; letter-spacing: .02em; }
-  .bar nav { margin-left: auto; display: flex; gap: 4px; }
-  .bar nav a { color: #c9ccd1; text-decoration: none; padding: 6px 10px; border-radius: 3px; font-size: 14px; }
-  .bar nav a.on, .bar nav a:hover { color: #fff; background: #2a2d32; }
+  /* Liquid Glass material */
+  .glass { position: relative; background: var(--glass); border: 1px solid var(--glass-edge);
+           backdrop-filter: blur(26px) saturate(190%); -webkit-backdrop-filter: blur(26px) saturate(190%);
+           box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow); }
+  .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+                  background: linear-gradient(180deg, var(--sheen), rgba(255, 255, 255, 0) 38%); }
 
-  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; }
-  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -.01em; }
-  .lead { color: var(--muted); margin: 0 0 28px; }
-  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 28px; align-items: start; }
-  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .app { position: relative; z-index: 1; min-height: 100%; display: grid;
+         grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); gap: 20px; padding: 16px; }
 
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 22px; }
-  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 16px; }
-  label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
-  input { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px;
-          background: #fff; color: var(--ink); margin-bottom: 14px; }
-  input:focus { outline: 2px solid var(--ink); outline-offset: 1px; border-color: var(--ink); }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  button, .btn { font: inherit; font-weight: 600; border: 1px solid var(--ink); border-radius: 4px; padding: 10px 16px;
-           cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
-  .primary { background: var(--ink); color: #fff; width: 100%; }
-  .primary:hover { background: #2a2d32; }
-  .ghost { background: transparent; color: var(--ink); }
-  .ghost:hover { background: #ebe8e1; }
-  button:disabled { opacity: .55; cursor: wait; }
-  .error { color: var(--bad); font-size: 14px; margin: 10px 0 0; min-height: 1.5em; }
+  /* Sidebar (a floating glass sheet) */
+  .sheet { background: var(--sheet); border-radius: 28px; padding: 18px 18px 22px; display: flex; flex-direction: column;
+           position: sticky; top: 16px; height: calc(100vh - 32px); overflow: auto; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; padding: 2px 4px 0; }
+  .brand-icon { width: 30px; height: 30px; border-radius: 8px; background: var(--pass); color: #fff;
+                display: grid; place-items: center; }
+  .large-title { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: .01em; margin: 22px 4px 2px; }
+  .subtitle { color: var(--label-2); font-size: 15px; margin: 0 4px 22px; }
+  .group-title { font-size: 13px; color: var(--label-2); margin: 0 16px 7px; font-weight: 400; }
+  .group { background: var(--cell); border-radius: 14px; overflow: hidden; }
+  .row { display: flex; align-items: center; min-height: 46px; padding: 0 16px; position: relative; }
+  .row + .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--separator); }
+  .row label, .row .key { width: 90px; flex: none; }
+  .row input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: var(--label);
+               padding: 12px 0; text-align: right; }
+  .row input::placeholder { color: var(--label-3); }
+  .row input:focus { outline: none; }
+  .row:focus-within { background: var(--fill); }
+  .row .val { margin-left: auto; color: var(--label-2); text-align: right; padding: 12px 0 12px 12px;
+              overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .val.ISSUED { color: var(--green); } .row .val.USED { color: var(--orange); }
+  .group-footer { font-size: 13px; color: var(--label-2); margin: 7px 16px 0; }
+  .error { color: var(--red); }
 
-  /* The ticket */
-  .empty { border: 1.5px dashed var(--line); border-radius: 6px; min-height: 320px; display: grid;
-           place-items: center; color: var(--muted); text-align: center; padding: 24px; }
-  .ticket { display: grid; grid-template-columns: 1fr 210px; background: var(--card); border: 1px solid var(--line);
-            border-radius: 6px; position: relative; }
-  .ticket::before, .ticket::after { content: ""; position: absolute; left: calc(100% - 210px - 9px); width: 18px;
-            height: 18px; background: var(--paper); border: 1px solid var(--line); border-radius: 50%; }
-  .ticket::before { top: -10px; } .ticket::after { bottom: -10px; }
-  .t-main { padding: 22px 24px; border-right: 2px dashed var(--line); }
-  .t-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-  .t-kind { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-  .pill { font-size: 12px; font-weight: 700; letter-spacing: .06em; padding: 3px 8px; border-radius: 3px; }
-  .pill.ISSUED { background: #e3f1e9; color: var(--ok); }
-  .pill.USED { background: #f6e7d6; color: var(--warn); }
-  .route { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
-  .stop .code { font-size: 34px; font-weight: 800; letter-spacing: .02em; line-height: 1; }
-  .stop .full { color: var(--muted); font-size: 13px; }
-  .arrow { flex: 1; height: 2px; background: var(--ink); position: relative; min-width: 30px; }
-  .arrow::after { content: ""; position: absolute; right: -1px; top: -4px; border: 5px solid transparent;
-                  border-left: 8px solid var(--ink); border-right: 0; }
-  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; font-size: 14px; }
-  .meta dt { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-  .meta dd { margin: 0; font-weight: 600; }
-  .t-stub { padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-  .t-stub img { width: 170px; height: 170px; image-rendering: pixelated; }
-  .codebox { font-family: var(--mono); font-size: 11px; word-break: break-all; text-align: center; color: var(--muted); }
-  .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-  @media (max-width: 560px) {
-    .ticket { grid-template-columns: 1fr; }
-    .ticket::before, .ticket::after { display: none; }
-    .t-main { border-right: 0; border-bottom: 2px dashed var(--line); }
+  .btn { font: inherit; font-weight: 600; border: 0; cursor: pointer; text-decoration: none; color: inherit;
+         display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .btn-filled { background: var(--tint); color: #fff; width: 100%; height: 52px; border-radius: 999px; margin-top: 18px;
+                box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+  .btn-filled:active { filter: brightness(.9); }
+  .btn-filled:disabled { opacity: .5; cursor: default; }
+
+  .lookup { margin-top: 30px; }
+  .search { display: flex; align-items: center; gap: 8px; background: var(--fill); border-radius: 999px; padding: 0 14px; }
+  .search svg { width: 17px; height: 17px; color: var(--label-2); flex: none; }
+  .search input { flex: 1; min-width: 0; border: 0; background: transparent; font: 15px var(--font); color: var(--label); padding: 10px 0; }
+  .search input:focus { outline: none; }
+  .lookup-result { margin-top: 10px; }
+
+  /* Top-right floating controls */
+  .stage { position: relative; display: flex; flex-direction: column; min-height: calc(100vh - 32px); }
+  .topbar { display: flex; justify-content: flex-end; gap: 10px; }
+  .seg { display: inline-flex; border-radius: 999px; padding: 4px; }
+  .seg a { color: var(--label); text-decoration: none; font-size: 14px; font-weight: 600; padding: 7px 18px; border-radius: 999px; }
+  .seg a.on { background: var(--cell); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+              color: var(--label); border-width: 1px; border-style: solid; font: inherit; padding: 0; }
+  .icon-btn svg { width: 20px; height: 20px; }
+
+  /* The pass, centered on the stage */
+  .showcase { flex: 1; display: grid; place-items: center; padding: 24px 0 8px; }
+  .empty { text-align: center; color: var(--label-2); max-width: 300px; }
+  .empty-card { width: 300px; height: 390px; border-radius: 24px; margin: 0 auto 18px; display: grid; place-items: center;
+                border: 1.5px dashed var(--separator); }
+  .empty-card svg { width: 64px; height: 64px; color: var(--label-3); }
+  .ticket-wrap { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; }
+  .pass { background: var(--pass); color: #fff; border-radius: 22px; overflow: hidden; width: min(400px, 100%);
+          box-shadow: 0 30px 60px rgba(0, 0, 0, .28), 0 4px 12px rgba(0, 0, 0, .15); }
+  .pass.appear { animation: lift .5s cubic-bezier(.2, .9, .3, 1.12); }
+  @keyframes lift { from { transform: translateY(24px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+  .pass-head { display: flex; align-items: center; gap: 10px; padding: 18px 20px 6px; }
+  .pass-head .logo { width: 28px; height: 28px; border-radius: 7px; background: #fff; color: #1c1c1e; display: grid; place-items: center; }
+  .pass-head .logo svg { width: 18px; height: 18px; }
+  .pass-head .org { font-weight: 600; }
+  .badge { margin-left: auto; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+  .badge.ISSUED { background: rgba(48, 209, 88, .2); color: #30d158; }
+  .badge.USED { background: rgba(255, 159, 10, .22); color: #ff9f0a; }
+  .route { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 10px; padding: 16px 20px 4px; }
+  .place .hint, .fields .hint { color: rgba(235, 235, 245, .6); font-size: 12px; }
+  .place .code { font-size: 46px; font-weight: 300; line-height: 1.05; }
+  .place .name { color: rgba(235, 235, 245, .6); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .place.to { text-align: right; }
+  .route svg { width: 28px; height: 28px; margin-bottom: 26px; color: rgba(235, 235, 245, .6); }
+  .fields { display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; padding: 14px 20px 20px; }
+  .fields .right { text-align: right; }
+  .tear { position: relative; height: 0; border-top: 1.5px dashed rgba(235, 235, 245, .25); margin: 0 16px; }
+  .tear::before, .tear::after { content: ""; position: absolute; top: -11px; width: 22px; height: 22px; border-radius: 50%;
+                                background: var(--bg); }
+  .tear::before { left: -27px; } .tear::after { right: -27px; }
+  .pass-code { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 20px 22px; }
+  .qr { background: #fff; border-radius: 14px; padding: 10px; }
+  .qr img { display: block; width: 176px; height: 176px; image-rendering: pixelated; }
+  .pass-code .uuid { font-family: var(--mono); font-size: 12px; color: rgba(235, 235, 245, .6); word-break: break-all;
+                     text-align: center; max-width: 300px; }
+
+  /* Floating glass toolbar under the pass */
+  .toolbar { display: flex; gap: 4px; padding: 6px; border-radius: 999px; flex-wrap: wrap; justify-content: center; }
+  .toolbar .btn { font-size: 14px; padding: 10px 14px; border-radius: 999px; color: var(--tint); background: transparent; }
+  .toolbar .btn:hover { background: var(--fill); }
+
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 20; font-size: 15px;
+           padding: 12px 20px; border-radius: 999px; color: var(--label); }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+    .sheet { position: static; height: auto; order: 2; }
+    .stage { min-height: 0; order: 1; }
+    .showcase { padding: 18px 0; }
+    .empty-card { width: 240px; height: 300px; }
   }
+  @media (max-width: 560px) {
+    .toolbar { display: grid; grid-template-columns: 1fr 1fr; border-radius: 24px; width: min(400px, 100%); }
+  }
+  @media (prefers-reduced-motion: reduce) { .pass.appear { animation: none; } }
 
-  .check { margin-top: 28px; }
-  .check form { display: flex; gap: 10px; }
-  .check input { margin: 0; font-family: var(--mono); font-size: 13px; }
-  .result { margin-top: 12px; font-size: 14px; }
-  footer { color: var(--muted); font-size: 12px; text-align: center; padding: 0 20px 28px; }
+  @media print {
+    body { background: #fff; }
+    .sheet, .topbar, .toolbar, .toast { display: none !important; }
+    .app { display: block; padding: 0; }
+    .stage { min-height: 0; }
+    .pass { box-shadow: none; border: 1px solid #000; color: #000; background: #fff; margin: 24px auto; }
+    .pass .hint, .pass .name, .pass .uuid, .route svg { color: #444 !important; }
+    .pass-head .logo { background: #000; color: #fff; }
+    .tear { border-top-color: #999; }
+    .tear::before, .tear::after { display: none; }
+  }
 </style>
 </head>
 <body>
-<header class="bar">
-  <div class="bar-in">
-    <div class="mark" aria-hidden="true">T</div>
-    <div class="name">Transit QR</div>
-    <nav>
-      <a class="on" href="/">Tickets</a>
-      <a id="gateLink" href="#">Gate</a>
-      <a href="/docs">API</a>
-    </nav>
-  </div>
-</header>
 
-<main>
-  <h1>Buy a single-journey ticket</h1>
-  <p class="lead">Fill in the trip, get your QR code, and show it at the gate.</p>
+<div class="app">
+  <aside class="sheet glass" aria-label="New ticket">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="14" rx="3"/>
+          <path d="M5 11h14M9 17l-2 4M15 17l2 4"/><circle cx="9" cy="14" r=".6"/><circle cx="15" cy="14" r=".6"/></svg>
+      </div>
+      Transit
+    </div>
+    <h1 class="large-title">Tickets</h1>
+    <p class="subtitle">One ticket, one ride. Show the QR code at the gate.</p>
 
-  <div class="grid">
-    <section class="panel" aria-labelledby="formTitle">
-      <h2 id="formTitle">Trip details</h2>
-      <form id="buyForm">
-        <label for="name">Passenger name</label>
-        <input id="name" required maxlength="100" placeholder="e.g. Ahmed Benali" autocomplete="name">
-        <div class="row">
-          <div>
-            <label for="from">From</label>
-            <input id="from" required maxlength="100" placeholder="Central">
-          </div>
-          <div>
-            <label for="to">To</label>
-            <input id="to" required maxlength="100" placeholder="Airport">
-          </div>
-        </div>
-        <button class="primary" id="buyBtn" type="submit">Get my ticket</button>
-        <p class="error" id="buyError" role="alert"></p>
-      </form>
-    </section>
-
-    <section aria-live="polite">
-      <div class="empty" id="empty">Your ticket will appear here.</div>
-      <div id="ticketArea" hidden></div>
-    </section>
-  </div>
-
-  <section class="panel check" aria-labelledby="checkTitle">
-    <h2 id="checkTitle">Check a ticket</h2>
-    <form id="checkForm">
-      <input id="checkCode" required placeholder="Paste a ticket code" aria-label="Ticket code">
-      <button class="ghost" type="submit">Check</button>
+    <form id="buyForm" novalidate>
+      <h2 class="group-title">New ticket</h2>
+      <div class="group">
+        <div class="row"><label for="name">Name</label>
+          <input id="name" maxlength="100" placeholder="Ahmed Benali" autocomplete="name"></div>
+        <div class="row"><label for="from">From</label>
+          <input id="from" maxlength="100" placeholder="Central Station"></div>
+        <div class="row"><label for="to">To</label>
+          <input id="to" maxlength="100" placeholder="Airport"></div>
+      </div>
+      <p class="group-footer" id="buyHelp">Your ticket is valid for one entry.</p>
+      <button class="btn btn-filled" id="buyBtn" type="submit">Get Ticket</button>
     </form>
-    <div class="result" id="checkResult" aria-live="polite"></div>
+
+    <section class="lookup" aria-labelledby="lookupTitle">
+      <h2 class="group-title" id="lookupTitle">Check a ticket</h2>
+      <form id="checkForm" class="search" role="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+             aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="checkCode" placeholder="Ticket code" aria-label="Ticket code" autocomplete="off">
+      </form>
+      <div class="lookup-result" id="checkResult" aria-live="polite"></div>
+    </section>
+  </aside>
+
+  <section class="stage" aria-label="Your ticket">
+    <div class="topbar">
+      <nav class="seg glass" aria-label="Pages">
+        <a class="on" href="/" aria-current="page">Tickets</a>
+        <a id="gateLink" href="#">Gate</a>
+      </nav>
+      <button class="icon-btn glass" id="themeBtn" type="button" aria-label="Switch light or dark appearance"></button>
+    </div>
+    <div class="showcase" aria-live="polite">
+      <div class="empty" id="placeholder">
+        <div class="empty-card" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"
+               stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 14h16"/>
+            <rect x="9" y="16" width="6" height="3" rx=".5"/><path d="M8 7h8M8 10h5"/></svg>
+        </div>
+        Your ticket appears here after you get it.
+      </div>
+      <div class="ticket-wrap" id="ticketArea" hidden></div>
+    </div>
   </section>
-</main>
-<footer>Transit QR Ticketing · ticket-service</footer>
+</div>
+<div class="toast glass" id="toast" role="status" hidden></div>
 
 <script>
+  // Light / dark toggle. Without a choice, the page follows the system setting.
+  const root = document.documentElement;
+  const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+  const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  const themeBtn = document.getElementById("themeBtn");
+  const drawThemeBtn = () => { themeBtn.innerHTML = isDark() ? SUN : MOON; };
+  themeBtn.onclick = () => {
+    root.dataset.theme = isDark() ? "light" : "dark";
+    try { localStorage.setItem("transit-theme", root.dataset.theme); } catch {}
+    drawThemeBtn();
+  };
+  drawThemeBtn();
+
   // The gate (validation-service) runs on the next port: 8000 -> 8001, 30080 -> 30081.
   function gateUrl(code) {
     const port = Number(location.port);
@@ -161,10 +274,8 @@
   const gateLink = document.getElementById("gateLink");
   if (gateUrl()) gateLink.href = gateUrl(); else gateLink.hidden = true;
 
-  // "Central Station" -> "CEN": a short code like on station signs.
-  function short(place) {
-    return place.replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase() || "---";
-  }
+  // "Central Station" -> "CEN", like station codes on departure boards.
+  const short = (place) => place.replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase() || "—";
 
   function escapeHtml(text) {
     const div = document.createElement("div");
@@ -172,71 +283,100 @@
     return div.innerHTML;
   }
 
+  function toast(text) {
+    const el = document.getElementById("toast");
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { el.hidden = true; }, 1800);
+  }
+
+  const ICON = {
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>',
+    save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+    print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/></svg>',
+    gate: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M4 12h16"/></svg>',
+  };
+
   function showTicket(t) {
     const issued = new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const qr = `/tickets/${encodeURIComponent(t.code)}/qr`;
     const gate = gateUrl(t.code);
-    document.getElementById("empty").hidden = true;
+    document.getElementById("placeholder").hidden = true;
     const area = document.getElementById("ticketArea");
     area.hidden = false;
     area.innerHTML = `
-      <article class="ticket">
-        <div class="t-main">
-          <div class="t-head">
-            <span class="t-kind">Single journey</span>
-            <span class="pill ${t.status}">${t.status}</span>
-          </div>
-          <div class="route">
-            <div class="stop"><div class="code">${short(t.origin)}</div>
-              <div class="full">${escapeHtml(t.origin)}</div></div>
-            <div class="arrow" aria-hidden="true"></div>
-            <div class="stop"><div class="code">${short(t.destination)}</div>
-              <div class="full">${escapeHtml(t.destination)}</div></div>
-          </div>
-          <dl class="meta">
-            <div><dt>Passenger</dt><dd>${escapeHtml(t.passenger_name)}</dd></div>
-            <div><dt>Issued</dt><dd>${issued}</dd></div>
-          </dl>
-          <div class="actions">
-            <button class="ghost" type="button" id="copyBtn">Copy code</button>
-            ${gate ? `<a class="btn ghost" href="${gate}" target="_blank" rel="noopener">Validate at the gate →</a>` : ""}
-          </div>
+      <article class="pass appear" aria-label="Ticket">
+        <div class="pass-head">
+          <div class="logo" aria-hidden="true">${ICON.gate}</div>
+          <div class="org">Transit</div>
+          <span class="badge ${t.status}">${t.status === "USED" ? "Used" : "Valid for 1 ride"}</span>
         </div>
-        <div class="t-stub">
-          <img src="/tickets/${encodeURIComponent(t.code)}/qr" alt="QR code of the ticket">
-          <div class="codebox">${t.code}</div>
+        <div class="route">
+          <div class="place"><div class="hint">From</div><div class="code">${short(t.origin)}</div>
+            <div class="name">${escapeHtml(t.origin)}</div></div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+               stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M14 7l5 5-5 5"/></svg>
+          <div class="place to"><div class="hint">To</div><div class="code">${short(t.destination)}</div>
+            <div class="name">${escapeHtml(t.destination)}</div></div>
         </div>
-      </article>`;
-    document.getElementById("copyBtn").onclick = async (e) => {
-      try { await navigator.clipboard.writeText(t.code); e.target.textContent = "Copied"; }
-      catch { e.target.textContent = "Select the code below"; }
+        <div class="fields">
+          <div class="hint">Passenger</div><div class="hint right">Issued</div>
+          <div class="value">${escapeHtml(t.passenger_name)}</div><div class="value right">${issued}</div>
+        </div>
+        <div class="tear" aria-hidden="true"></div>
+        <div class="pass-code">
+          <div class="qr"><img src="${qr}" alt="QR code of the ticket"></div>
+          <div class="uuid">${t.code}</div>
+        </div>
+      </article>
+      <div class="toolbar glass" role="toolbar" aria-label="Ticket actions">
+        <button class="btn" type="button" id="copyBtn">${ICON.copy}Copy Code</button>
+        <a class="btn" href="${qr}" download="ticket-${short(t.origin)}-${short(t.destination)}.png">${ICON.save}Save QR Code</a>
+        <button class="btn" type="button" id="printBtn">${ICON.print}Print</button>
+        ${gate ? `<a class="btn" href="${gate}" target="_blank" rel="noopener">${ICON.gate}Open Gate</a>` : ""}
+      </div>`;
+    document.getElementById("copyBtn").onclick = async () => {
+      try { await navigator.clipboard.writeText(t.code); toast("Code copied"); }
+      catch { toast("Select the code under the QR to copy it"); }
     };
+    document.getElementById("printBtn").onclick = () => window.print();
   }
 
+  const help = document.getElementById("buyHelp");
   document.getElementById("buyForm").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const fields = ["name", "from", "to"].map((id) => document.getElementById(id).value.trim());
+    if (fields.some((v) => !v)) {
+      help.textContent = "Enter a name, a departure and a destination.";
+      help.classList.add("error");
+      return;
+    }
     const btn = document.getElementById("buyBtn");
-    const err = document.getElementById("buyError");
-    err.textContent = "";
     btn.disabled = true;
-    btn.textContent = "Issuing…";
+    btn.textContent = "Getting Ticket…";
     try {
       const r = await fetch("/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          passenger_name: document.getElementById("name").value.trim(),
-          origin: document.getElementById("from").value.trim(),
-          destination: document.getElementById("to").value.trim(),
-        }),
+        body: JSON.stringify({ passenger_name: fields[0], origin: fields[1], destination: fields[2] }),
       });
-      if (r.status === 201) showTicket(await r.json());
-      else if (r.status === 422) err.textContent = "Please fill in all three fields (1 to 100 characters).";
-      else err.textContent = `The ticket could not be created (error ${r.status}). Try again.`;
+      if (r.status === 201) {
+        showTicket(await r.json());
+        help.textContent = "Your ticket is valid for one entry.";
+        help.classList.remove("error");
+      } else {
+        help.textContent = r.status === 422
+          ? "Each field can have up to 100 characters."
+          : `The ticket could not be created (error ${r.status}). Try again.`;
+        help.classList.add("error");
+      }
     } catch {
-      err.textContent = "The ticket service cannot be reached.";
+      help.textContent = "The ticket service is not reachable. Check your connection and try again.";
+      help.classList.add("error");
     } finally {
       btn.disabled = false;
-      btn.textContent = "Get my ticket";
+      btn.textContent = "Get Ticket";
     }
   });
 
@@ -244,16 +384,20 @@
     e.preventDefault();
     const out = document.getElementById("checkResult");
     const code = document.getElementById("checkCode").value.trim();
-    out.textContent = "Checking…";
+    if (!code) return;
     try {
       const r = await fetch(`/tickets/${encodeURIComponent(code)}`);
-      if (r.status === 404) { out.innerHTML = `<span style="color:var(--bad)">No ticket with this code.</span>`; return; }
-      if (!r.ok) { out.textContent = `Error ${r.status}.`; return; }
+      if (r.status === 404) { out.innerHTML = '<p class="group-footer error">No ticket has this code.</p>'; return; }
+      if (!r.ok) { out.innerHTML = `<p class="group-footer error">Error ${r.status}.</p>`; return; }
       const t = await r.json();
-      out.innerHTML = `<span class="pill ${t.status}">${t.status}</span>
-        ${escapeHtml(t.passenger_name)} · ${escapeHtml(t.origin)} → ${escapeHtml(t.destination)}`;
+      const state = t.status === "USED" ? "Used" : "Not used yet";
+      out.innerHTML = `<div class="group">
+        <div class="row"><span class="key">Status</span><span class="val ${t.status}">${state}</span></div>
+        <div class="row"><span class="key">Passenger</span><span class="val">${escapeHtml(t.passenger_name)}</span></div>
+        <div class="row"><span class="key">Trip</span>
+          <span class="val">${escapeHtml(t.origin)} to ${escapeHtml(t.destination)}</span></div></div>`;
     } catch {
-      out.textContent = "The ticket service cannot be reached.";
+      out.innerHTML = '<p class="group-footer error">The ticket service is not reachable.</p>';
     }
   });
 </script>
