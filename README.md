@@ -6,7 +6,7 @@ A small ticket app used to demonstrate Git, Docker, Jenkins and Kubernetes.
 
 | Member | Name                  | Responsibilities                                                                                                                             |
 | ------ | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1     | BENNAMANE Haythem     | GitHub repository (protected `main`, templates, `.gitignore`), ticket-service and validation-service code, automatic tests, live-change demo |
+| M1     | BENNAMANE Haythem     | GitHub repository (protected `main`, templates, `.gitignore`), ticket-service and validation-service code, web pages (passenger and gate), automatic tests, live-change demo |
 | M2     | ZEMOURENE Zineddine   | Database: MySQL, SQLAlchemy layer (`db.py`, `models.py`), MySQL in Kubernetes (`20-mysql.yaml`), persistence, backup/restore                 |
 | M3     | DACI Mohamed abdelhak | Dockerfiles, `.dockerignore`, `docker-compose.yml`, Docker Hub repositories                                                                  |
 | M4     | LARIBI Abderaouf      | Jenkins on the CI host, `Jenkinsfile` (6 stages), credentials, `scripts/smoke.sh`, failing-test demo                                         |
@@ -69,6 +69,7 @@ The app has **two small services** written in Python (FastAPI). They talk to eac
 
 | Endpoint                   | Service            | What it does                  |
 | -------------------------- | ------------------ | ----------------------------- |
+| `GET /`                    | both               | web page (passenger / gate)   |
 | `POST /tickets`            | ticket-service     | create a ticket               |
 | `GET /tickets/{code}`      | ticket-service     | read a ticket                 |
 | `GET /tickets/{code}/qr`   | ticket-service     | QR picture of the ticket      |
@@ -76,12 +77,23 @@ The app has **two small services** written in Python (FastAPI). They talk to eac
 | `POST /validate`           | validation-service | the gate scans a code         |
 | `GET /health`              | both               | "I am alive" + version number |
 
-**Try it:** start everything with `docker compose up --build -d`, then open http://localhost:8000/docs and http://localhost:8001/docs.
+**Try it:** start everything with `docker compose up --build -d`, then open the web pages http://localhost:8000/ (passenger) and http://localhost:8001/ (gate), or the API pages http://localhost:8000/docs and http://localhost:8001/docs.
 
 Example: create a ticket with
 `{"passenger_name":"Amine","origin":"Central","destination":"Airport"}`, copy the `code`, then send `{"code":"<the code>"}` to `POST /validate`: first `VALID`, then `ALREADY_USED`.
 
-**Tests:** `python -m pytest -v` inside each service folder. The tests use a temporary in-memory database, so they never touch the real MySQL.
+**Tests:** `python -m pytest -v` inside each service folder (13 tests: 7 + 6). The tests use a temporary in-memory database, so they never touch the real MySQL.
+
+### Web interface
+
+- **Passenger page** http://localhost:8000/ (Kubernetes: port 30080): get a ticket, see it as a pass with its QR code, copy the code, save the QR code, print the ticket or save it as PDF.
+- **Gate page** http://localhost:8001/ (Kubernetes: port 30081): read a ticket with the camera, from a photo, or by its code. Results: Valid, Already used, Not found.
+- The camera works only on `https` or `localhost` (browser rule). Photo and Code work everywhere.
+- QR codes are read with jsQR (Apache 2.0), served by validation-service from `app/static/jsQR.js`, so the gate works without internet.
+
+![Passenger page](docs/report/img/m1-ui-ticket.png)
+
+![Gate page](docs/report/img/m1-ui-gate-valid.png)
 
 ## Database (M2)
 
@@ -184,6 +196,8 @@ The MySQL container should become healthy, and the Ticket and Validation service
 
 | Service                    | URL                          |
 | -------------------------- | ---------------------------- |
+| Passenger page (web)       | http://localhost:8000/       |
+| Gate page (web)            | http://localhost:8001/       |
 | Ticket Service Swagger     | http://localhost:8000/docs   |
 | Validation Service Swagger | http://localhost:8001/docs   |
 | Ticket Service Health      | http://localhost:8000/health |
@@ -266,8 +280,8 @@ The Secret `transit-secret` (MySQL user, password and root password) is created 
 
 | Port  | Use                                 |
 | ----- | ----------------------------------- |
-| 30080 | ticket-service (Swagger at `/docs`) |
-| 30081 | validation-service (`/health`)      |
+| 30080 | ticket-service (passenger page at `/`, Swagger at `/docs`) |
+| 30081 | validation-service (gate page at `/`, `/health`)           |
 | 3306  | MySQL (inside the cluster only)     |
 
 The NodePorts are published on `127.0.0.1` of the CI host. From another computer, use an SSH tunnel:
@@ -276,7 +290,7 @@ The NodePorts are published on `127.0.0.1` of the CI host. From another computer
 ssh -L 8000:127.0.0.1:30080 -L 8001:127.0.0.1:30081 <user>@<CI host address>
 ```
 
-Then open `http://localhost:8000/docs` and `http://localhost:8001/health`.
+Then open `http://localhost:8000/` (passenger page), `http://localhost:8001/` (gate page, the camera works here because it is `localhost`), `http://localhost:8000/docs` and `http://localhost:8001/health`.
 
 ### Demo commands
 
